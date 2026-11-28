@@ -403,7 +403,7 @@ if (lineGuideCopyButton) {
       } else if (!document.execCommand("copy")) {
         throw new Error("copy unavailable");
       }
-      status.textContent = "コピーしました！ ChromeやSafariを開き、アドレス欄に貼り付けてください。";
+      status.textContent = "コピーしました！ブラウザのアドレス欄に貼り付けて開いてください。";
       status.hidden = false;
     } catch (error) {
       status.textContent = "自動コピーできませんでした。上のURLを長押ししてコピーしてください。";
