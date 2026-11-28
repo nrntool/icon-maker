@@ -9,6 +9,7 @@ const WORKER_LIST_API = "https://framelab.narun091525-b98.workers.dev?mode=list"
 const imageInput = document.getElementById("imageInput");
 const frameSelect = document.getElementById("frameSelect");
 const frameOptions = document.getElementById("frameOptions");
+const selectedFrameName = document.getElementById("selectedFrameName");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const saveBtn = document.getElementById("saveBtn");
@@ -94,10 +95,21 @@ function renderFrameOptions() {
     button.addEventListener("click", () => selectFrame(frame.url));
     frameOptions.appendChild(button);
   });
+
+  updateSelectedFrameUI();
 }
 
 function updateSelectedFrameUI() {
   frameSelect.value = selectedFrameUrl;
+  const selectedFrame = frames.find(frame => frame.url === selectedFrameUrl);
+  if (selectedFrame) {
+    const name = selectedFrame.displayName || selectedFrame.filename || "名称未設定";
+    selectedFrameName.textContent = `フレーム名：${name}`;
+    selectedFrameName.hidden = false;
+  } else {
+    selectedFrameName.textContent = "";
+    selectedFrameName.hidden = true;
+  }
   frameOptions.querySelectorAll(".frame-option").forEach((button, index) => {
     const frame = frames[index];
     button.setAttribute("aria-pressed", String(Boolean(frame && frame.url === selectedFrameUrl)));
