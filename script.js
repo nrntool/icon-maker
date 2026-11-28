@@ -278,7 +278,7 @@ function buildOuterTransparentMask(image) {
   }
 
   // 推定した円周より少し内側を写真の表示範囲にする
-  const radius = circle.radius * 0.97;
+  const radius = circle.radius * 0.95;
   const mask = document.createElement("canvas");
   mask.width = w;
   mask.height = h;
