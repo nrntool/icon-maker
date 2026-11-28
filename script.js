@@ -281,7 +281,7 @@ function buildOuterTransparentMask(image) {
   // 中心位置は推定値から動かさず、半径だけを控えめに縮小する。
   const centerX = circle.cx;
   const centerY = circle.cy;
-  const radius = circle.radius * 0.96;
+  const radius = circle.radius * 0.975;
   const mask = document.createElement("canvas");
   mask.width = w;
   mask.height = h;
