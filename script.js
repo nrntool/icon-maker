@@ -392,6 +392,8 @@ window.addEventListener("DOMContentLoaded", () => {
 
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("line")) {
+    document.body.classList.add("line-browser");
+
     const lineGuide = document.getElementById("lineGuide");
     lineGuide.style.display = "block";
     lineGuide.classList.add("line-guide-line");
