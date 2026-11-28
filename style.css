@@ -36,7 +36,10 @@ body { padding: 34px 16px 48px; }
   box-shadow: var(--shadow);
 }
 
-.site-header { text-align: center; padding: 2px 0 24px; }
+.site-header {
+  text-align: center;
+  padding: 2px 0 21px;
+}
 
 .site-header h1 {
   display: inline-block;
