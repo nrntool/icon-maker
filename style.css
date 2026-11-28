@@ -366,3 +366,12 @@ canvas:active { cursor: grabbing; }
     animation-duration: .01ms !important;
   }
 }
+
+/* LINEアプリ内ブラウザで開いたときだけ注意事項を赤字にする */
+.notice.notice-line h2,
+.notice.notice-line p {
+  color: #d32f2f;
+}
+.notice.notice-line h2 {
+  border-bottom-color: #e6a0a0;
+}
