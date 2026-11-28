@@ -27,9 +27,9 @@
         <p class="line-guide-intro">FrameLabを利用するには、標準ブラウザで開き直してください。</p>
         <div class="line-guide-action">標準ブラウザで開く方法</div>
         <ol class="line-guide-steps">
-          <li>画面右下（または右上）の「︙」メニューをタップ</li>
+          <li>画面右下の「︙」メニューをタップ</li>
           <li>「ブラウザで開く」または「デフォルトブラウザで開く」を選択</li>
-          <li>標準ブラウザで開いたら、画像とフレーム選択してアイコンを作成・保存</li>
+          <li>標準ブラウザで開いたら、画像とフレームを選んで作成・保存</li>
         </ol>
         <div class="line-guide-copy">
           <p class="line-guide-copy-title">「ブラウザで開く」が見つからない場合</p>
@@ -66,6 +66,7 @@
       </section>
 
       <div class="preview-wrap">
+        <p id="selectedFrameName" class="selected-frame-name" hidden aria-live="polite"></p>
         <canvas id="canvas" aria-label="画像プレビュー"></canvas>
       </div>
 
