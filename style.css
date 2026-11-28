@@ -55,10 +55,12 @@ body { padding: 34px 16px 48px; }
 }
 
 .description {
-  margin: 10px 0 0;
+  margin: 9px 0 0;
   color: #718198;
-  font-size: .88rem;
-  letter-spacing: .025em;
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  text-align: center;
 }
 
 .notice {
@@ -310,7 +312,10 @@ canvas:active { cursor: grabbing; }
     padding: 25px 18px 22px;
     border-radius: 17px;
   }
-  .site-header { padding-bottom: 20px; }
+  .site-header {
+  text-align: center;
+  padding: 2px 0 24px;
+}
   .notice { margin-bottom: 23px; }
   .tool-section { margin-bottom: 20px; }
   .preview-wrap { padding: 7px; }
