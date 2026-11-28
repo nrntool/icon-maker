@@ -55,21 +55,23 @@ body { padding: 34px 16px 48px; }
 }
 
 .brand-tagline {
-  margin: 5px 0 9px;
-  color: #7891aa;
+  margin: 2px 0 3px;
+  color: #8298b0;
   font-family: "Manrope", sans-serif;
-  font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  line-height: 1.3;
   text-align: center;
 }
 
 .description {
-  margin: 9px 0 0;
+  margin: 3px 0 0;
   color: #718198;
   font-size: 0.82rem;
   font-weight: 400;
   letter-spacing: 0.025em;
+  line-height: 1.5;
   text-align: center;
 }
 
