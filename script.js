@@ -386,6 +386,30 @@ function resizeCanvas() {
   redraw();
 }
 
+
+// LINE案内のURLコピー（Clipboard APIが使えない場合は選択状態にする）
+const lineGuideCopyButton = document.getElementById("lineGuideCopy");
+if (lineGuideCopyButton) {
+  lineGuideCopyButton.addEventListener("click", async () => {
+    const urlField = document.getElementById("lineGuideUrl");
+    const status = document.getElementById("lineGuideCopyStatus");
+    urlField.focus();
+    urlField.select();
+    urlField.setSelectionRange(0, urlField.value.length);
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(urlField.value);
+      } else if (!document.execCommand("copy")) {
+        throw new Error("copy unavailable");
+      }
+      status.textContent = "URLをコピーしました。ブラウザのアドレス欄に貼り付けてください。";
+    } catch (error) {
+      status.textContent = "URLを選択しました。コピーしてブラウザのアドレス欄に貼り付けてください。";
+    }
+  });
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   loadFrames();
   requestAnimationFrame(resizeCanvas);
