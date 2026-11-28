@@ -15,13 +15,6 @@ const saveBtn = document.getElementById("saveBtn");
 
 const resetBtn = document.getElementById("resetBtn");
 
-// LINEアプリ内ブラウザで開いた場合だけ、注意事項にCSS用クラスを付ける
-if (/Line\/[\d.]+/i.test(navigator.userAgent)) {
-  const notice = document.querySelector(".notice");
-  if (notice) notice.classList.add("notice-line");
-}
-
-
 // ▼ Image objects / frame data
 let baseImage = null;
 let frameImage = null;
@@ -400,6 +393,10 @@ window.addEventListener("DOMContentLoaded", () => {
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("line")) {
     document.getElementById("lineGuide").style.display = "block";
+
+    // LINE案内と同じ判定で、注意事項にも赤字用クラスを付ける
+    const notice = document.querySelector(".notice");
+    if (notice) notice.classList.add("notice-line");
   }
 });
 
