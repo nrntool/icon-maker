@@ -64,20 +64,20 @@ body { padding: 34px 16px 48px; }
 }
 
 .notice {
-  margin: 0 0 27px;
-  padding: 15px 17px 14px;
+  margin: 0 0 22px;
+  padding: 10px 14px;
   text-align: left;
   border: 1px solid #e7edf4;
-  border-radius: 12px;
+  border-radius: 11px;
   background: linear-gradient(135deg, #f8fafd 0%, #f3f7fb 100%);
 }
 
 .notice h2 {
   display: inline-block;
-  margin: 0 0 6px;
-  padding-bottom: 2px;
+  margin: 0 0 4px;
+  padding-bottom: 1px;
   color: #496887;
-  font-size: .88rem;
+  font-size: .84rem;
   font-weight: 600;
   border-bottom: 1px solid #cbd8e6;
 }
@@ -85,8 +85,8 @@ body { padding: 34px 16px 48px; }
 .notice p {
   margin: 0;
   color: #68798d;
-  font-size: .78rem;
-  line-height: 1.9;
+  font-size: .75rem;
+  line-height: 1.7;
 }
 
 .tool-section { margin: 0 0 23px; }
