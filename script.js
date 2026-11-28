@@ -181,7 +181,7 @@ function buildOuterTransparentMask(image) {
 
   // 画像の端で切れている円弧や、装飾の小さな欠けを補うため、
   // 外接範囲から円を推定する。少し余裕を持たせて枠の下を削りにくくする。
-  const radius = Math.min(radiusX, radiusY) * 0.99;
+  const radius = Math.min(radiusX, radiusY) * 0.97;
   const normalizedRadius = radius / (Math.min(w, h) / 2);
 
   // 極端に小さい／大きい円は推定ミスの可能性があるため対象外
