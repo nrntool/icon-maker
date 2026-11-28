@@ -2,7 +2,7 @@
 // FrameLab User Interface
 // ================================
 
-// ▼ Worker API (既存のフレーム一覧APIを使用)
+// ▼ Worker API
 const WORKER_LIST_API = "https://framelab.narun091525-b98.workers.dev?mode=list";
 
 // ▼ DOM elements
@@ -20,6 +20,10 @@ let frameImage = null;
 let frames = [];
 let selectedFrameUrl = "";
 let frameLoadToken = 0;
+
+// ▼ 外側透明領域のマスク
+let frameOuterMask = null;
+let frameMaskStatus = "none"; // "ready" / "ambiguous" / "none"
 
 // ▼ Transform parameters
 let scale = 1;
@@ -62,7 +66,7 @@ function renderFrameOptions() {
   frameOptions.replaceChildren();
   frameSelect.innerHTML = '<option value="">未選択</option>';
 
-  frames.forEach((frame, index) => {
+  frames.forEach((frame) => {
     const name = frame.displayName || frame.filename || "名称未設定";
 
     const option = document.createElement("option");
@@ -99,9 +103,166 @@ function updateSelectedFrameUI() {
   });
 }
 
+// ================================
+// ▼ Detect outer transparent area
+// ================================
+// 画像の外周につながっている透明部分だけを検出します。
+// 三日月型など、内側との境界が曖昧な場合は加工せず、写真のはみ出しを許容します。
+function buildOuterTransparentMask(image) {
+  const w = image.naturalWidth;
+  const h = image.naturalHeight;
+  if (!w || !h) return { status: "none", canvas: null };
+
+  const source = document.createElement("canvas");
+  source.width = w;
+  source.height = h;
+
+  const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+  sourceCtx.drawImage(image, 0, 0, w, h);
+
+  let pixels;
+  try {
+    pixels = sourceCtx.getImageData(0, 0, w, h).data;
+  } catch (error) {
+    // CORS等で画素情報を取得できない場合は、元の表示を維持
+    console.warn("フレームの透明領域を判定できないため、通常表示にします。", error);
+    return { status: "ambiguous", canvas: null };
+  }
+
+  const total = w * h;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  // ほぼ完全に透明なピクセルだけを外側領域として扱う
+  const alphaThreshold = 8;
+
+  function add(index) {
+    if (index < 0 || index >= total || visited[index]) return;
+    if (pixels[index * 4 + 3] > alphaThreshold) return;
+    visited[index] = 1;
+    queue[tail++] = index;
+  }
+
+  // 四辺から探索開始
+  for (let x = 0; x < w; x++) {
+    add(x);
+    add((h - 1) * w + x);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    add(y * w);
+    add(y * w + w - 1);
+  }
+
+  // 4方向に連結した透明領域を探索
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % w;
+    const y = Math.floor(i / w);
+
+    if (x > 0) add(i - 1);
+    if (x < w - 1) add(i + 1);
+    if (y > 0) add(i - w);
+    if (y < h - 1) add(i + w);
+  }
+
+  if (tail === 0) {
+    return { status: "none", canvas: null };
+  }
+
+  // 四隅のうち3か所以上が外周透明領域につながっているか確認
+  // 角に背景があるデザインなどは自動マスクの対象から外す
+  const cornerSize = Math.max(2, Math.floor(Math.min(w, h) * 0.015));
+  const corners = [
+    [0, 0],
+    [w - cornerSize, 0],
+    [0, h - cornerSize],
+    [w - cornerSize, h - cornerSize]
+  ];
+
+  let connectedCorners = 0;
+  for (const [cx, cy] of corners) {
+    let found = false;
+    for (let y = cy; y < Math.min(h, cy + cornerSize); y++) {
+      for (let x = cx; x < Math.min(w, cx + cornerSize); x++) {
+        if (visited[y * w + x]) found = true;
+      }
+    }
+    if (found) connectedCorners++;
+  }
+
+  if (connectedCorners < 3) {
+    return { status: "ambiguous", canvas: null };
+  }
+
+  // 中央領域に外周透明領域が大きく入り込む場合は、
+  // 内側の写真表示領域とつながっている可能性があるため処理しない
+  const x1 = Math.floor(w * 0.2);
+  const x2 = Math.ceil(w * 0.8);
+  const y1 = Math.floor(h * 0.2);
+  const y2 = Math.ceil(h * 0.8);
+  const centralArea = (x2 - x1) * (y2 - y1);
+  let centralCount = 0;
+
+  for (let y = y1; y < y2; y++) {
+    for (let x = x1; x < x2; x++) {
+      if (visited[y * w + x]) centralCount++;
+    }
+  }
+
+  if (centralCount / centralArea > 0.12) {
+    return { status: "ambiguous", canvas: null };
+  }
+
+  // 白い部分が写真を消すマスク
+  const mask = document.createElement("canvas");
+  mask.width = w;
+  mask.height = h;
+
+  const maskCtx = mask.getContext("2d");
+  const maskData = maskCtx.createImageData(w, h);
+
+  for (let i = 0; i < total; i++) {
+    if (visited[i]) {
+      const k = i * 4;
+      maskData.data[k] = 255;
+      maskData.data[k + 1] = 255;
+      maskData.data[k + 2] = 255;
+      maskData.data[k + 3] = 255;
+    }
+  }
+
+  maskCtx.putImageData(maskData, 0, 0);
+  return { status: "ready", canvas: mask };
+}
+
+// 写真だけを一時キャンバスに描き、外側透明領域を除去してから合成する。
+// 保存時の白背景まで消してしまわないよう、destination-outは写真レイヤー内だけで使う。
+function drawPhotoWithOuterMask(targetCtx, targetWidth, targetHeight, image, x, y, width, height) {
+  if (!frameOuterMask || frameMaskStatus !== "ready") {
+    targetCtx.drawImage(image, x, y, width, height);
+    return;
+  }
+
+  const photoLayer = document.createElement("canvas");
+  photoLayer.width = targetWidth;
+  photoLayer.height = targetHeight;
+  const photoCtx = photoLayer.getContext("2d");
+
+  photoCtx.drawImage(image, x, y, width, height);
+  photoCtx.globalCompositeOperation = "destination-out";
+  photoCtx.drawImage(frameOuterMask, 0, 0, targetWidth, targetHeight);
+  photoCtx.globalCompositeOperation = "source-over";
+
+  targetCtx.drawImage(photoLayer, 0, 0);
+}
+
 function selectFrame(url) {
   selectedFrameUrl = url || "";
   frameImage = null;
+  frameOuterMask = null;
+  frameMaskStatus = "none";
   const token = ++frameLoadToken;
   updateSelectedFrameUI();
 
@@ -114,13 +275,25 @@ function selectFrame(url) {
   nextImage.crossOrigin = "anonymous";
   nextImage.onload = () => {
     if (token !== frameLoadToken) return;
+
     frameImage = nextImage;
+    const result = buildOuterTransparentMask(nextImage);
+    frameMaskStatus = result.status;
+    frameOuterMask = result.canvas;
+
+    if (frameMaskStatus === "ambiguous") {
+      console.info("このフレームは透明領域の内外を判別できないため、通常表示にします。");
+    }
+
     redraw();
   };
+
   nextImage.onerror = () => {
     if (token !== frameLoadToken) return;
     console.error("フレーム画像を読み込めませんでした:", url);
     frameImage = null;
+    frameOuterMask = null;
+    frameMaskStatus = "none";
     selectedFrameUrl = "";
     updateSelectedFrameUI();
     redraw();
@@ -335,7 +508,10 @@ function redraw() {
   if (baseImage) {
     const drawW = baseImage.width * scale;
     const drawH = baseImage.height * scale;
-    ctx.drawImage(baseImage, offsetX, offsetY, drawW, drawH);
+    drawPhotoWithOuterMask(
+      ctx, canvas.width, canvas.height,
+      baseImage, offsetX, offsetY, drawW, drawH
+    );
   }
 
   if (frameImage && frameImage.complete && frameImage.naturalWidth > 0) {
@@ -366,7 +542,11 @@ function saveHighRes() {
   const drawH = baseImage.height * scale * scaleFactor;
   const x = offsetX * scaleFactor;
   const y = offsetY * scaleFactor;
-  sctx.drawImage(baseImage, x, y, drawW, drawH);
+
+  drawPhotoWithOuterMask(
+    sctx, saveCanvas.width, saveCanvas.height,
+    baseImage, x, y, drawW, drawH
+  );
 
   if (frameImage && frameImage.complete && frameImage.naturalWidth > 0) {
     sctx.drawImage(frameImage, 0, 0, saveCanvas.width, saveCanvas.height);
@@ -417,6 +597,8 @@ function saveHighRes() {
 resetBtn.addEventListener("click", () => {
   baseImage = null;
   frameImage = null;
+  frameOuterMask = null;
+  frameMaskStatus = "none";
   selectedFrameUrl = "";
   frameLoadToken++;
 
