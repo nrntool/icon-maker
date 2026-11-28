@@ -3,27 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#e8ecf5">
   <title>FrameLab</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
   <div class="app-card">
-    <header class="app-header">
+
+    <header>
       <h1>FrameLab</h1>
       <p class="description">画像をフレーム付きアイコンにできます</p>
     </header>
 
     <div id="lineGuide" class="line-guide" style="display:none;">
       <div class="line-guide-content">
-        <div class="line-guide-title">🌐 LINEから開いています</div>
+        <div class="line-guide-title">
+        🌐 LINEから開いています
+        </div>
         <div class="line-guide-text">
           <strong>LINE内ブラウザでは画像を保存できません。<br>
           画面の右下(または右上)にある「︙」メニューから標準のブラウザで開いてください。</strong>
         </div>
       </div>
     </div>
-
+    
     <section class="notice">
       <h2>ご利用にあたって</h2>
       <p>
@@ -32,35 +35,27 @@
       </p>
     </section>
 
-    <main class="editor">
-      <div class="field-group">
-        <label class="field-label" for="imageInput"><span class="step-badge">1</span>画像を選択</label>
-        <input type="file" id="imageInput" accept="image/*">
-      </div>
+    <main>
+      <!-- Image Selection -->
+      <label><span class="step-badge">1</span> 画像を選択</label>
+      <input type="file" id="imageInput" accept="image/*">
 
-      <div class="field-group">
-        <label class="field-label" for="frameSelect"><span class="step-badge">2</span>フレームを選択</label>
-        <select id="frameSelect">
-          <option value="">選択してください</option>
-        </select>
-      </div>
+      <!-- Frame Selection -->
+      <label><span class="step-badge">2</span> フレームを選択</label>
+      <select id="frameSelect">
+        <option value="">選択してください</option>
+      </select>
 
-      <section class="preview-section" aria-label="画像プレビュー">
-        <div class="preview-heading">
-          <h2>プレビュー</h2>
-          <span class="preview-hint">位置や大きさを調整できます</span>
-        </div>
-        <div class="canvas-shell">
-          <canvas id="canvas"></canvas>
-        </div>
-        <p class="canvas-help">ドラッグで移動・ピンチまたはホイールで拡大縮小</p>
-      </section>
+      <!-- Canvas -->
+      <canvas id="canvas"></canvas>
 
+      <!-- Save & Reset -->
       <div class="button-row">
-        <button id="saveBtn" class="btn-save" type="button">保存</button>
-        <button id="resetBtn" class="btn-reset" type="button">リセット</button>
+        <button id="saveBtn" class="btn-save">保存</button>
+        <button id="resetBtn" class="btn-reset">リセット</button>
       </div>
     </main>
+
   </div>
 
   <script src="script.js"></script>
