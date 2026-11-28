@@ -45,7 +45,7 @@ body { padding: 34px 16px 48px; }
   font-size: clamp(2rem, 7vw, 2.55rem);
   line-height: 1.2;
   font-weight: 600;
-  letter-spacing: -.065em;
+  letter-spacing: -.035em;
   color: #345575;
   background: linear-gradient(110deg, #203c5c 8%, #52789f 58%, #829bb6 100%);
   -webkit-background-clip: text;
