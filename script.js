@@ -124,112 +124,90 @@ function buildOuterTransparentMask(image) {
   try {
     pixels = sourceCtx.getImageData(0, 0, w, h).data;
   } catch (error) {
-    // CORS等で画素情報を取得できない場合は、元の表示を維持
     console.warn("フレームの透明領域を判定できないため、通常表示にします。", error);
     return { status: "ambiguous", canvas: null };
   }
 
-  const total = w * h;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  // ほぼ完全に透明なピクセルだけを外側領域として扱う
-  const alphaThreshold = 8;
-
-  function add(index) {
-    if (index < 0 || index >= total || visited[index]) return;
-    if (pixels[index * 4 + 3] > alphaThreshold) return;
-    visited[index] = 1;
-    queue[tail++] = index;
+  // 四隅に不透明な画素がある場合、黒・白などの背景が画像自体に
+  // 描かれている可能性が高いため、背景を壊さないよう加工しない。
+  const cornerSamples = [
+    [0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]
+  ];
+  let opaqueCorners = 0;
+  for (const [x, y] of cornerSamples) {
+    if (pixels[(y * w + x) * 4 + 3] > 16) opaqueCorners++;
   }
-
-  // 四辺から探索開始
-  for (let x = 0; x < w; x++) {
-    add(x);
-    add((h - 1) * w + x);
-  }
-  for (let y = 1; y < h - 1; y++) {
-    add(y * w);
-    add(y * w + w - 1);
-  }
-
-  // 4方向に連結した透明領域を探索
-  while (head < tail) {
-    const i = queue[head++];
-    const x = i % w;
-    const y = Math.floor(i / w);
-
-    if (x > 0) add(i - 1);
-    if (x < w - 1) add(i + 1);
-    if (y > 0) add(i - w);
-    if (y < h - 1) add(i + w);
-  }
-
-  if (tail === 0) {
+  if (opaqueCorners >= 2) {
     return { status: "none", canvas: null };
   }
 
-  // 四隅のうち3か所以上が外周透明領域につながっているか確認
-  // 角に背景があるデザインなどは自動マスクの対象から外す
-  const cornerSize = Math.max(2, Math.floor(Math.min(w, h) * 0.015));
-  const corners = [
-    [0, 0],
-    [w - cornerSize, 0],
-    [0, h - cornerSize],
-    [w - cornerSize, h - cornerSize]
-  ];
+  // フレーム本体の不透明画素の外接範囲を取得。
+  // 白・黒などの色ではなく、PNGのアルファ値だけを使う。
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  const alphaThreshold = 16;
 
-  let connectedCorners = 0;
-  for (const [cx, cy] of corners) {
-    let found = false;
-    for (let y = cy; y < Math.min(h, cy + cornerSize); y++) {
-      for (let x = cx; x < Math.min(w, cx + cornerSize); x++) {
-        if (visited[y * w + x]) found = true;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (pixels[(y * w + x) * 4 + 3] > alphaThreshold) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     }
-    if (found) connectedCorners++;
   }
 
-  if (connectedCorners < 3) {
+  if (maxX <= minX || maxY <= minY) {
     return { status: "ambiguous", canvas: null };
   }
 
-  // 中央領域に外周透明領域が大きく入り込む場合は、
-  // 内側の写真表示領域とつながっている可能性があるため処理しない
-  const x1 = Math.floor(w * 0.2);
-  const x2 = Math.ceil(w * 0.8);
-  const y1 = Math.floor(h * 0.2);
-  const y2 = Math.ceil(h * 0.8);
-  const centralArea = (x2 - x1) * (y2 - y1);
-  let centralCount = 0;
+  const boxW = maxX - minX + 1;
+  const boxH = maxY - minY + 1;
+  const aspect = Math.min(boxW, boxH) / Math.max(boxW, boxH);
 
-  for (let y = y1; y < y2; y++) {
-    for (let x = x1; x < x2; x++) {
-      if (visited[y * w + x]) centralCount++;
-    }
-  }
-
-  if (centralCount / centralArea > 0.12) {
+  // 円形・円弧として扱える程度に縦横比が近いものだけ対象にする。
+  // それ以外は誤切り抜きを避けて元の表示を維持。
+  if (aspect < 0.78) {
     return { status: "ambiguous", canvas: null };
   }
 
-  // 白い部分が写真を消すマスク
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  const radiusX = boxW / 2;
+  const radiusY = boxH / 2;
+
+  // 画像の端で切れている円弧や、装飾の小さな欠けを補うため、
+  // 外接範囲から円を推定する。少し余裕を持たせて枠の下を削りにくくする。
+  const radius = Math.min(radiusX, radiusY) * 1.015;
+  const normalizedRadius = radius / (Math.min(w, h) / 2);
+
+  // 極端に小さい／大きい円は推定ミスの可能性があるため対象外
+  if (normalizedRadius < 0.55 || normalizedRadius > 1.08) {
+    return { status: "ambiguous", canvas: null };
+  }
+
   const mask = document.createElement("canvas");
   mask.width = w;
   mask.height = h;
-
   const maskCtx = mask.getContext("2d");
   const maskData = maskCtx.createImageData(w, h);
 
-  for (let i = 0; i < total; i++) {
-    if (visited[i]) {
-      const k = i * 4;
-      maskData.data[k] = 255;
-      maskData.data[k + 1] = 255;
-      maskData.data[k + 2] = 255;
-      maskData.data[k + 3] = 255;
+  // 円の外側だけ白くする（白=写真を消す）。
+  // 円弧が途切れていても、推定した円を一周させて補完する。
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x - centerX;
+      const dy = y - centerY;
+      if (dx * dx + dy * dy > radius * radius) {
+        const k = (y * w + x) * 4;
+        maskData.data[k] = 255;
+        maskData.data[k + 1] = 255;
+        maskData.data[k + 2] = 255;
+        maskData.data[k + 3] = 255;
+      }
     }
   }
 
