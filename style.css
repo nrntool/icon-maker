@@ -319,23 +319,31 @@ canvas:active { cursor: grabbing; }
   border-radius: 12px;
 }
 .line-guide-title {
-  margin-bottom: 7px;
+  margin-bottom: 12px;
   color: #b42323;
-  font-size: .9rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.5;
 }
 .line-guide-warning {
-  margin: 0 0 8px;
-  color: #d32f2f;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.6;
+  margin: 0 0 10px;
+  color: #b42323;
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.65;
 }
 .line-guide-intro {
+  margin: 0 0 16px;
+  color: #46566a;
+  font-size: .92rem;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.line-guide-action {
   margin: 0 0 9px;
-  color: #754747;
-  font-size: .8rem;
-  line-height: 1.65;
+  color: #294d73;
+  font-size: .88rem;
+  font-weight: 800;
 }
 .line-guide-steps {
   display: grid;
@@ -347,35 +355,105 @@ canvas:active { cursor: grabbing; }
 }
 .line-guide-steps li {
   position: relative;
-  min-height: 34px;
-  padding: 6px 8px 6px 38px;
-  color: #754747;
-  background: rgba(255, 255, 255, .78);
-  border: 1px solid #f3dddd;
-  border-radius: 8px;
-  font-size: .79rem;
-  line-height: 1.6;
+  min-height: 42px;
+  padding: 10px 10px 10px 43px;
+  color: #35475b;
+  background: #fff;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  font-size: .9rem;
+  line-height: 1.65;
   counter-increment: line-step;
 }
 .line-guide-steps li::before {
   content: counter(line-step);
   position: absolute;
-  top: 6px;
-  left: 8px;
+  top: 10px;
+  left: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
   color: #fff;
-  background: #d32f2f;
+  background: #315b83;
   border-radius: 50%;
-  font-size: .72rem;
+  font-size: .76rem;
   font-weight: 700;
 }
-.line-guide-steps strong {
-  color: #c02626;
+.line-guide-copy {
+  margin-top: 16px;
+  padding: 14px;
+  background: #eef5fc;
+  border: 1px solid #d7e5f3;
+  border-radius: 12px;
+}
+.line-guide-copy-title {
+  margin: 0 0 6px;
+  color: #294d73;
+  font-size: .9rem;
   font-weight: 700;
+  line-height: 1.5;
+}
+.line-guide-copy-text {
+  margin: 0 0 10px;
+  color: #46566a;
+  font-size: .84rem;
+  line-height: 1.6;
+}
+.line-guide-url-row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: stretch;
+}
+.line-guide-url {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px 13px;
+  color: #26384d;
+  background: #fff;
+  border: 1px solid #cbd9e8;
+  border-radius: 9px;
+  font:  .9rem/1.55 Manrope, sans-serif;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  resize: none;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.line-guide-copy-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  color: #fff;
+  background: #246db5;
+  border: 1px solid #246db5;
+  border-radius: 9px;
+  font-size: .94rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.line-guide-copy-button:active {
+  background: #174f89;
+  transform: translateY(1px);
+}
+.line-guide-copy-status {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  color: #17633b;
+  background: #edf8f1;
+  border: 1px solid #ccebd7;
+  border-radius: 8px;
+  font-size: .84rem;
+  line-height: 1.5;
+}
+.line-guide-copy-status[hidden] {
+  display: none !important;
 }
 
 .visually-hidden {
@@ -415,10 +493,8 @@ canvas:active { cursor: grabbing; }
   }
 }
 
-/* LINEアプリ内ブラウザで開いたときだけLINE案内を強調する */
-.line-guide.line-guide-line .line-guide-title,
-.line-guide.line-guide-line .line-guide-warning,
-.line-guide.line-guide-line .line-guide-steps strong {
+/* LINEアプリ内ブラウザでは見出しだけ赤字にする */
+.line-guide.line-guide-line .line-guide-title {
   color: #d32f2f !important;
   -webkit-text-fill-color: #d32f2f !important;
 }
@@ -446,18 +522,24 @@ body.line-browser #lineGuide {
   display: block !important;
   width: 100%;
   margin: 0;
-  padding: 22px 18px;
+  padding: 24px 20px;
+  background: #fff8f8;
+  border-color: #efcaca;
+  border-left-width: 5px;
+  border-radius: 15px;
+  box-shadow: 0 8px 24px rgba(43, 65, 90, .06);
 }
 
 body.line-browser .line-guide-title {
-  font-size: 1rem;
+  font-size: 1.04rem;
 }
 
 body.line-browser .line-guide-warning {
-  font-size: 1.08rem;
+  font-size: 1.12rem;
 }
 
 body.line-browser .line-guide-intro,
 body.line-browser .line-guide-steps li {
-  font-size: .88rem;
+  font-size: .92rem;
 }
+
