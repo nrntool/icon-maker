@@ -12,7 +12,15 @@ const frameOptions = document.getElementById("frameOptions");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const saveBtn = document.getElementById("saveBtn");
+
 const resetBtn = document.getElementById("resetBtn");
+
+// LINEアプリ内ブラウザで開いた場合だけ、注意事項にCSS用クラスを付ける
+if (/Line\/[\d.]+/i.test(navigator.userAgent)) {
+  const notice = document.querySelector(".notice");
+  if (notice) notice.classList.add("notice-line");
+}
+
 
 // ▼ Image objects / frame data
 let baseImage = null;
