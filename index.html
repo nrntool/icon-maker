@@ -24,14 +24,24 @@
 
     <div id="lineGuide" class="line-guide" style="display:none;">
       <div class="line-guide-content">
-        <div class="line-guide-title">⚠️ 最初にブラウザで開いてください</div>
-        <p class="line-guide-warning">LINE内では画像の作成・保存をしないでください。</p>
-        <p class="line-guide-intro">先に標準ブラウザでFrameLabを開くと、画像選択から保存まで続けて操作できます。</p>
+        <div class="line-guide-title">⚠️ LINE内ブラウザでは利用できません</div>
+        <p class="line-guide-warning">この画面では、画像の選択・編集・保存はできません。</p>
+        <p class="line-guide-intro">FrameLabを利用するには、標準ブラウザで開き直してください。</p>
+        <div class="line-guide-action">標準ブラウザで開く方法</div>
         <ol class="line-guide-steps">
-          <li>LINE画面の右下（または右上）の「︙」をタップ</li>
-          <li><strong>「ブラウザで開く」または「デフォルトブラウザで開く」</strong>を選択</li>
-          <li>FrameLabが開いたら、画像とフレームを選択して作成・保存</li>
+          <li>画面右下の「︙」メニューをタップ</li>
+          <li>「ブラウザで開く」または「デフォルトブラウザで開く」を選択</li>
+          <li>標準ブラウザで開いたら、画像とフレームを選んで作成・保存</li>
         </ol>
+        <div class="line-guide-copy">
+          <p class="line-guide-copy-title">「ブラウザで開く」が見つからない場合</p>
+          <p class="line-guide-copy-text">下のURLをコピーして、ChromeやSafariなどのブラウザに貼り付けて開いてください。</p>
+          <div class="line-guide-url-row">
+            <input id="lineGuideUrl" class="line-guide-url" type="text" value="https://nrntool.github.io/icon-maker/" readonly aria-label="FrameLabのURL">
+            <button id="lineGuideCopy" class="line-guide-copy-button" type="button">URLをコピー</button>
+          </div>
+          <p id="lineGuideCopyStatus" class="line-guide-copy-status" aria-live="polite">コピーできない場合は、URLを長押ししてコピーしてください。</p>
+        </div>
       </div>
     </div>
 
