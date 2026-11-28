@@ -41,6 +41,7 @@ body { padding: 34px 16px 48px; }
 .site-header h1 {
   display: inline-block;
   margin: 0;
+  padding-right: 0.04em;
   font-family: "Manrope", "Noto Sans JP", sans-serif;
   font-size: clamp(2rem, 7vw, 2.55rem);
   line-height: 1.2;
