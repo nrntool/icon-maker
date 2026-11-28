@@ -392,11 +392,9 @@ window.addEventListener("DOMContentLoaded", () => {
 
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("line")) {
-    document.getElementById("lineGuide").style.display = "block";
-
-    // LINE案内と同じ判定で、注意事項にも赤字用クラスを付ける
-    const notice = document.querySelector(".notice");
-    if (notice) notice.classList.add("notice-line");
+    const lineGuide = document.getElementById("lineGuide");
+    lineGuide.style.display = "block";
+    lineGuide.classList.add("line-guide-line");
   }
 });
 
