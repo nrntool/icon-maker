@@ -153,6 +153,9 @@ input[type="file"]::file-selector-button {
 input[type="file"]::file-selector-button:hover { background: #e4edf6; }
 
 .frame-section { margin-bottom: 20px; }
+.frame-section label {
+  margin-bottom: 7px;
+}
 .frame-options {
   display: flex;
   gap: 10px;
@@ -167,7 +170,7 @@ input[type="file"]::file-selector-button:hover { background: #e4edf6; }
 .frame-option {
   position: relative;
   display: flex;
-  flex: 0 0 82px;
+  flex: 0 0 90px;
   flex-direction: column;
   align-items: center;
   gap: 6px;
@@ -188,8 +191,8 @@ input[type="file"]::file-selector-button:hover { background: #e4edf6; }
 }
 .frame-option img {
   display: block;
-  width: 58px;
-  height: 58px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   border-radius: 6px;
   background:
