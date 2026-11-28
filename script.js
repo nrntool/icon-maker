@@ -2,20 +2,24 @@
 // FrameLab User Interface
 // ================================
 
-// ▼ Worker API (Fetch frame list)
+// ▼ Worker API (既存のフレーム一覧APIを使用)
 const WORKER_LIST_API = "https://framelab.narun091525-b98.workers.dev?mode=list";
 
 // ▼ DOM elements
 const imageInput = document.getElementById("imageInput");
 const frameSelect = document.getElementById("frameSelect");
+const frameOptions = document.getElementById("frameOptions");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const saveBtn = document.getElementById("saveBtn");
 const resetBtn = document.getElementById("resetBtn");
 
-// ▼ Image objects
+// ▼ Image objects / frame data
 let baseImage = null;
 let frameImage = null;
+let frames = [];
+let selectedFrameUrl = "";
+let frameLoadToken = 0;
 
 // ▼ Transform parameters
 let scale = 1;
@@ -30,30 +34,100 @@ let offsetY = 0;
 async function loadFrames() {
   try {
     const res = await fetch(WORKER_LIST_API, { cache: "no-store" });
-    const data = await res.json(); 
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    if (!data.success) {
-      frameSelect.innerHTML = '<option value="">未選択</option>';
-      return;
+    const data = await res.json();
+    if (!data.success || !data.data || !Array.isArray(data.data.frames)) {
+      throw new Error("フレーム一覧の形式が正しくありません。");
     }
 
-    const frames = data.data.frames;
+    frames = data.data.frames.filter(frame => frame && frame.url);
+    renderFrameOptions();
 
-    frameSelect.innerHTML = '<option value="">未選択</option>';
-
-    frames.forEach(frame => {
-      const option = document.createElement("option");
-
-      option.textContent = frame.displayName || frame.filename || "名称未設定";
-      option.value = frame.url;
-
-      frameSelect.appendChild(option);
-    });
-
+    // 画像が先に選択されていた場合も、最初のフレームを自動適用
+    if (baseImage && !selectedFrameUrl && frames.length > 0) {
+      selectFrame(frames[0].url);
+    }
   } catch (err) {
     console.error("フレーム一覧取得エラー:", err);
-    frameSelect.innerHTML = '<option value="">未選択</option>';
+    frames = [];
+    renderFrameOptions();
   }
+}
+
+// ================================
+// ▼ Frame thumbnails
+// ================================
+function renderFrameOptions() {
+  frameOptions.replaceChildren();
+  frameSelect.innerHTML = '<option value="">未選択</option>';
+
+  frames.forEach((frame, index) => {
+    const name = frame.displayName || frame.filename || "名称未設定";
+
+    const option = document.createElement("option");
+    option.value = frame.url;
+    option.textContent = name;
+    frameSelect.appendChild(option);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "frame-option";
+    button.setAttribute("aria-pressed", String(frame.url === selectedFrameUrl));
+    button.setAttribute("aria-label", name);
+
+    const image = document.createElement("img");
+    image.src = frame.url;
+    image.alt = "";
+    image.loading = "lazy";
+    image.crossOrigin = "anonymous";
+
+    const caption = document.createElement("span");
+    caption.textContent = name;
+
+    button.append(image, caption);
+    button.addEventListener("click", () => selectFrame(frame.url));
+    frameOptions.appendChild(button);
+  });
+}
+
+function updateSelectedFrameUI() {
+  frameSelect.value = selectedFrameUrl;
+  frameOptions.querySelectorAll(".frame-option").forEach((button, index) => {
+    const frame = frames[index];
+    button.setAttribute("aria-pressed", String(Boolean(frame && frame.url === selectedFrameUrl)));
+  });
+}
+
+function selectFrame(url) {
+  selectedFrameUrl = url || "";
+  frameImage = null;
+  const token = ++frameLoadToken;
+  updateSelectedFrameUI();
+
+  if (!url) {
+    redraw();
+    return;
+  }
+
+  const nextImage = new Image();
+  nextImage.crossOrigin = "anonymous";
+  nextImage.onload = () => {
+    if (token !== frameLoadToken) return;
+    frameImage = nextImage;
+    redraw();
+  };
+  nextImage.onerror = () => {
+    if (token !== frameLoadToken) return;
+    console.error("フレーム画像を読み込めませんでした:", url);
+    frameImage = null;
+    selectedFrameUrl = "";
+    updateSelectedFrameUI();
+    redraw();
+  };
+
+  const separator = url.includes("?") ? "&" : "?";
+  nextImage.src = `${url}${separator}t=${Date.now()}`;
 }
 
 // ================================
@@ -62,38 +136,39 @@ async function loadFrames() {
 function resizeCanvas() {
   const size = canvas.clientWidth;
   if (!size) return;
+  if (canvas.width === size && canvas.height === size) return;
 
   canvas.width = size;
   canvas.height = size;
-
   redraw();
 }
 
 window.addEventListener("DOMContentLoaded", () => {
   loadFrames();
-  setTimeout(resizeCanvas, 50);
+  requestAnimationFrame(resizeCanvas);
+
   const ua = navigator.userAgent.toLowerCase();
-  const isLine = ua.includes("line");
-if (isLine) {
-  document.getElementById("lineGuide").style.display = "block";
-}
+  if (ua.includes("line")) {
+    document.getElementById("lineGuide").style.display = "block";
+  }
 });
 
-window.addEventListener("resize", () => {
-  setTimeout(resizeCanvas, 50);
-});
+window.addEventListener("resize", resizeCanvas);
 
 // ================================
 // ▼ Load baseImage
 // ================================
 imageInput.addEventListener("change", (e) => {
-  const file = e.target.files[0];
+  const file = e.target.files && e.target.files[0];
   if (!file) return;
 
   const reader = new FileReader();
+  reader.onerror = () => alert("画像を読み込めませんでした。");
   reader.onload = () => {
-    baseImage = new Image();
-    baseImage.onload = () => {
+    const nextImage = new Image();
+    nextImage.onload = () => {
+      baseImage = nextImage;
+
       const cw = canvas.width;
       const ch = canvas.height;
       const iw = baseImage.width;
@@ -102,37 +177,24 @@ imageInput.addEventListener("change", (e) => {
       const fitScale = Math.min(cw / iw, ch / ih);
       scale = fitScale;
       minScale = fitScale * 0.3;
-
       offsetX = cw / 2 - (iw * scale) / 2;
       offsetY = ch / 2 - (ih * scale) / 2;
 
-      redraw();
+      // 選択済みフレームがなければ、最初の登録フレームを自動適用
+      if (!selectedFrameUrl && frames.length > 0) {
+        selectFrame(frames[0].url);
+      } else {
+        redraw();
+      }
     };
-    baseImage.src = reader.result;
+    nextImage.onerror = () => alert("画像を読み込めませんでした。");
+    nextImage.src = reader.result;
   };
   reader.readAsDataURL(file);
 });
 
 // ================================
-// ▼ Frame selection
-// ================================
-frameSelect.addEventListener("change", () => {
-  const value = frameSelect.value;
-  if (!value) {
-    frameImage = null;
-    redraw();
-    return;
-  }
-
-  frameImage = new Image();
-  frameImage.crossOrigin = "anonymous";
-  frameImage.onload = redraw;
-
-  frameImage.src = value + "?t=" + Date.now();
-});
-
-// ================================
-// ▼ Pinch distance
+// ▼ Pinch distance / center
 // ================================
 function getDistance(touches) {
   const dx = touches[0].clientX - touches[1].clientX;
@@ -140,7 +202,6 @@ function getDistance(touches) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-// ▼ Pinch center
 function getCenter(touches) {
   return {
     x: (touches[0].clientX + touches[1].clientX) / 2,
@@ -154,7 +215,7 @@ let lastY = null;
 let lastDist = null;
 
 // ================================
-// ▼ Touch start
+// ▼ Touch: drag / pinch zoom
 // ================================
 canvas.addEventListener("touchstart", (e) => {
   const rect = canvas.getBoundingClientRect();
@@ -163,16 +224,12 @@ canvas.addEventListener("touchstart", (e) => {
     isDragging = true;
     lastX = e.touches[0].clientX - rect.left;
     lastY = e.touches[0].clientY - rect.top;
-  }
-
-  if (e.touches.length === 2) {
+  } else if (e.touches.length === 2) {
+    isDragging = false;
     lastDist = getDistance(e.touches);
   }
-});
+}, { passive: true });
 
-// ================================
-// ▼ Touch move (pinch + drag)
-// ================================
 canvas.addEventListener("touchmove", (e) => {
   e.preventDefault();
   const rect = canvas.getBoundingClientRect();
@@ -183,6 +240,7 @@ canvas.addEventListener("touchmove", (e) => {
     const cx = center.x - rect.left;
     const cy = center.y - rect.top;
 
+    if (lastDist === null) lastDist = dist;
     const oldScale = scale;
     const delta = (dist - lastDist) * 0.004;
     scale = Math.max(minScale, Math.min(maxScale, scale + delta));
@@ -207,13 +265,17 @@ canvas.addEventListener("touchmove", (e) => {
   }
 }, { passive: false });
 
-// ================================
-// ▼ Touch end
-// ================================
-canvas.addEventListener("touchend", () => {
-  isDragging = false;
-  lastX = null;
-  lastY = null;
+canvas.addEventListener("touchend", (e) => {
+  if (e.touches.length === 1) {
+    const rect = canvas.getBoundingClientRect();
+    lastX = e.touches[0].clientX - rect.left;
+    lastY = e.touches[0].clientY - rect.top;
+    isDragging = true;
+  } else {
+    isDragging = false;
+    lastX = null;
+    lastY = null;
+  }
   lastDist = null;
 });
 
@@ -221,6 +283,7 @@ canvas.addEventListener("touchend", () => {
 // ▼ PC: Drag move
 // ================================
 canvas.addEventListener("mousedown", (e) => {
+  if (e.button !== 0) return;
   const rect = canvas.getBoundingClientRect();
   isDragging = true;
   lastX = e.clientX - rect.left;
@@ -229,54 +292,44 @@ canvas.addEventListener("mousedown", (e) => {
 
 canvas.addEventListener("mousemove", (e) => {
   if (!isDragging) return;
-
   const rect = canvas.getBoundingClientRect();
   const x = e.clientX - rect.left;
   const y = e.clientY - rect.top;
 
   offsetX += x - lastX;
   offsetY += y - lastY;
-
   lastX = x;
   lastY = y;
-
   redraw();
 });
 
-canvas.addEventListener("mouseup", () => {
-  isDragging = false;
-});
-
-canvas.addEventListener("mouseleave", () => {
-  isDragging = false;
-});
+window.addEventListener("mouseup", () => { isDragging = false; });
+canvas.addEventListener("mouseleave", () => { isDragging = false; });
 
 // ================================
 // ▼ PC: Wheel zoom
 // ================================
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-
   const rect = canvas.getBoundingClientRect();
   const mx = e.clientX - rect.left;
   const my = e.clientY - rect.top;
 
   const oldScale = scale;
   const delta = e.deltaY > 0 ? -0.05 : 0.05;
-
   scale = Math.max(minScale, Math.min(maxScale, scale + delta));
   const zoomRatio = scale / oldScale;
 
   offsetX = mx - (mx - offsetX) * zoomRatio;
   offsetY = my - (my - offsetY) * zoomRatio;
-
   redraw();
-});
+}, { passive: false });
 
 // ================================
 // ▼ Drawing process
 // ================================
 function redraw() {
+  if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   if (baseImage) {
@@ -285,7 +338,7 @@ function redraw() {
     ctx.drawImage(baseImage, offsetX, offsetY, drawW, drawH);
   }
 
-  if (frameImage && frameImage.complete) {
+  if (frameImage && frameImage.complete && frameImage.naturalWidth > 0) {
     ctx.drawImage(frameImage, 0, 0, canvas.width, canvas.height);
   }
 }
@@ -305,6 +358,7 @@ function saveHighRes() {
   saveCanvas.height = canvas.height * scaleFactor;
   const sctx = saveCanvas.getContext("2d");
 
+  // 既存仕様を維持：保存画像の背景は白
   sctx.fillStyle = "#ffffff";
   sctx.fillRect(0, 0, saveCanvas.width, saveCanvas.height);
 
@@ -312,10 +366,9 @@ function saveHighRes() {
   const drawH = baseImage.height * scale * scaleFactor;
   const x = offsetX * scaleFactor;
   const y = offsetY * scaleFactor;
-
   sctx.drawImage(baseImage, x, y, drawW, drawH);
 
-  if (frameImage && frameImage.complete) {
+  if (frameImage && frameImage.complete && frameImage.naturalWidth > 0) {
     sctx.drawImage(frameImage, 0, 0, saveCanvas.width, saveCanvas.height);
   }
 
@@ -329,22 +382,24 @@ function saveHighRes() {
   const ua = navigator.userAgent;
   const isSafari = /^((?!chrome|android).)*safari/i.test(ua);
 
-  // ▼ Safari専用：勝手に新規タブを開かず、表示を押したら同じタブで開く
   if (isSafari) {
     saveCanvas.toBlob((blob) => {
+      if (!blob) {
+        alert("画像を保存できませんでした。");
+        return;
+      }
       const blobURL = URL.createObjectURL(blob);
-
-      // Safariはここで「表示／ダウンロード」ダイアログを出す
       window.location.href = blobURL;
-
       alert("Safariでは画像が表示されます。表示された画像を長押しして保存してください。");
     }, "image/png");
-
     return;
   }
 
-  // ▼ Chrome / Android / PC：通常のダウンロード
   saveCanvas.toBlob((blob) => {
+    if (!blob) {
+      alert("画像を保存できませんでした。");
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -352,7 +407,7 @@ function saveHighRes() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, "image/png");
 }
 
@@ -362,17 +417,18 @@ function saveHighRes() {
 resetBtn.addEventListener("click", () => {
   baseImage = null;
   frameImage = null;
+  selectedFrameUrl = "";
+  frameLoadToken++;
 
   scale = 1;
+  minScale = 0.3;
   offsetX = 0;
   offsetY = 0;
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
   imageInput.value = "";
-  frameSelect.selectedIndex = 0;
-
-  console.log("Full reset completed");
+  frameSelect.value = "";
+  updateSelectedFrameUI();
 });
 
 // ================================
