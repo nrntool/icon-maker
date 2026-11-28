@@ -108,6 +108,60 @@ function updateSelectedFrameUI() {
 // ================================
 // 画像の外周につながっている透明部分だけを検出します。
 // 三日月型など、内側との境界が曖昧な場合は加工せず、写真のはみ出しを許容します。
+function solve3x3(matrix, vector) {
+  const a = matrix.map((row, i) => [...row, vector[i]]);
+  for (let col = 0; col < 3; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < 3; row++) {
+      if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
+    }
+    if (Math.abs(a[pivot][col]) < 1e-9) return null;
+    [a[col], a[pivot]] = [a[pivot], a[col]];
+
+    const divisor = a[col][col];
+    for (let j = col; j < 4; j++) a[col][j] /= divisor;
+
+    for (let row = 0; row < 3; row++) {
+      if (row === col) continue;
+      const factor = a[row][col];
+      for (let j = col; j < 4; j++) a[row][j] -= factor * a[col][j];
+    }
+  }
+  return [a[0][3], a[1][3], a[2][3]];
+}
+
+function fitCircle(points) {
+  if (points.length < 12) return null;
+
+  let sumX = 0, sumY = 0, sumXX = 0, sumYY = 0, sumXY = 0;
+  let sumXXX = 0, sumYYY = 0, sumXYY = 0, sumXXY = 0;
+
+  for (const p of points) {
+    const x = p.x, y = p.y;
+    const xx = x * x, yy = y * y;
+    sumX += x; sumY += y;
+    sumXX += xx; sumYY += yy; sumXY += x * y;
+    sumXXX += xx * x; sumYYY += yy * y;
+    sumXYY += x * yy; sumXXY += xx * y;
+  }
+
+  const n = points.length;
+  const solution = solve3x3(
+    [[sumXX, sumXY, sumX], [sumXY, sumYY, sumY], [sumX, sumY, n]],
+    [-(sumXXX + sumXYY), -(sumXXY + sumYYY), -(sumXX + sumYY)]
+  );
+  if (!solution) return null;
+
+  const cx = -solution[0] / 2;
+  const cy = -solution[1] / 2;
+  const radiusSquared = cx * cx + cy * cy - solution[2];
+  if (!(radiusSquared > 0)) return null;
+
+  return { cx, cy, radius: Math.sqrt(radiusSquared) };
+}
+
+// 外周の輪郭点から円を推定する。
+// 円周が上・下・左・右のどこで途切れていても、残っている弧を使う。
 function buildOuterTransparentMask(image) {
   const w = image.naturalWidth;
   const h = image.naturalHeight;
@@ -116,7 +170,6 @@ function buildOuterTransparentMask(image) {
   const source = document.createElement("canvas");
   source.width = w;
   source.height = h;
-
   const sourceCtx = source.getContext("2d", { willReadFrequently: true });
   sourceCtx.drawImage(image, 0, 0, w, h);
 
@@ -128,79 +181,114 @@ function buildOuterTransparentMask(image) {
     return { status: "ambiguous", canvas: null };
   }
 
-  // 四隅に不透明な画素がある場合、黒・白などの背景が画像自体に
-  // 描かれている可能性が高いため、背景を壊さないよう加工しない。
-  const cornerSamples = [
-    [0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]
-  ];
+  // 四隅が不透明なら、背景画像を含むフレームとして背景を維持する
+  const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
   let opaqueCorners = 0;
-  for (const [x, y] of cornerSamples) {
+  for (const [x, y] of corners) {
     if (pixels[(y * w + x) * 4 + 3] > 16) opaqueCorners++;
   }
-  if (opaqueCorners >= 2) {
-    return { status: "none", canvas: null };
-  }
+  if (opaqueCorners >= 2) return { status: "none", canvas: null };
 
-  // フレーム本体の不透明画素の外接範囲を取得。
-  // 白・黒などの色ではなく、PNGのアルファ値だけを使う。
-  let minX = w;
-  let minY = h;
-  let maxX = -1;
-  let maxY = -1;
-  const alphaThreshold = 16;
+  const alphaAt = (x, y) => pixels[(y * w + x) * 4 + 3];
+  const edgePoints = [];
+  const step = Math.max(1, Math.floor(Math.min(w, h) / 450));
 
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (pixels[(y * w + x) * 4 + 3] > alphaThreshold) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+  // 透明領域に接している不透明画素を輪郭候補として抽出
+  for (let y = 1; y < h - 1; y += step) {
+    for (let x = 1; x < w - 1; x += step) {
+      if (alphaAt(x, y) <= 16) continue;
+      if (
+        alphaAt(x - 1, y) <= 16 || alphaAt(x + 1, y) <= 16 ||
+        alphaAt(x, y - 1) <= 16 || alphaAt(x, y + 1) <= 16
+      ) {
+        edgePoints.push({ x, y });
       }
     }
   }
 
-  if (maxX <= minX || maxY <= minY) {
+  if (edgePoints.length < 40) {
     return { status: "ambiguous", canvas: null };
   }
 
-  const boxW = maxX - minX + 1;
-  const boxH = maxY - minY + 1;
-  const aspect = Math.min(boxW, boxH) / Math.max(boxW, boxH);
+  // 仮中心から見た各角度方向で、最も外側にある輪郭点を選ぶ。
+  // 内側の写真窓の輪郭や装飾の内側を、外周として拾いにくくする。
+  const originX = (w - 1) / 2;
+  const originY = (h - 1) / 2;
+  const binCount = 180;
+  const bins = Array.from({ length: binCount }, () => null);
 
-  // 円形・円弧として扱える程度に縦横比が近いものだけ対象にする。
-  // それ以外は誤切り抜きを避けて元の表示を維持。
-  if (aspect < 0.78) {
+  for (const p of edgePoints) {
+    const dx = p.x - originX;
+    const dy = p.y - originY;
+    const angle = (Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2);
+    const index = Math.min(binCount - 1, Math.floor(angle * binCount));
+    const distance = dx * dx + dy * dy;
+    if (!bins[index] || distance > bins[index].distance) {
+      bins[index] = { x: p.x, y: p.y, distance };
+    }
+  }
+
+  let points = bins.filter(Boolean).map(({ x, y }) => ({ x, y }));
+  if (points.length < 28) {
     return { status: "ambiguous", canvas: null };
   }
 
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  const radiusX = boxW / 2;
-  const radiusY = boxH / 2;
+  // 初回フィット後、円周から大きく外れた装飾の突起を除外して再フィット
+  let circle = fitCircle(points);
+  if (!circle) return { status: "ambiguous", canvas: null };
 
-  // 画像の端で切れている円弧や、装飾の小さな欠けを補うため、
-  // 外接範囲から円を推定する。少し余裕を持たせて枠の下を削りにくくする。
-  const radius = Math.min(radiusX, radiusY) * 0.97;
-  const normalizedRadius = radius / (Math.min(w, h) / 2);
+  for (let iteration = 0; iteration < 3; iteration++) {
+    const residuals = points.map(p =>
+      Math.abs(Math.hypot(p.x - circle.cx, p.y - circle.cy) - circle.radius)
+    ).sort((a, b) => a - b);
 
-  // 極端に小さい／大きい円は推定ミスの可能性があるため対象外
-  if (normalizedRadius < 0.55 || normalizedRadius > 1.08) {
+    const median = residuals[Math.floor(residuals.length * 0.5)];
+    const tolerance = Math.max(Math.min(w, h) * 0.012, median * 2.8);
+    const inliers = points.filter(p =>
+      Math.abs(Math.hypot(p.x - circle.cx, p.y - circle.cy) - circle.radius) <= tolerance
+    );
+
+    if (inliers.length < 24 || inliers.length / points.length < 0.42) {
+      return { status: "ambiguous", canvas: null };
+    }
+
+    const refined = fitCircle(inliers);
+    if (!refined) return { status: "ambiguous", canvas: null };
+    circle = refined;
+    points = inliers;
+  }
+
+  // 円周の広い範囲に点が分布しているか確認。
+  // 一方向の短い弧だけでは円を確定せず、誤切り抜きを避ける。
+  const occupiedAngles = new Set(points.map(p => {
+    const angle = (Math.atan2(p.y - circle.cy, p.x - circle.cx) + Math.PI) / (Math.PI * 2);
+    return Math.floor(angle * 36) % 36;
+  }));
+  if (occupiedAngles.size < 10) {
     return { status: "ambiguous", canvas: null };
   }
 
+  const minDimension = Math.min(w, h);
+  if (
+    circle.cx < -minDimension * 0.12 || circle.cx > w + minDimension * 0.12 ||
+    circle.cy < -minDimension * 0.12 || circle.cy > h + minDimension * 0.12 ||
+    circle.radius < minDimension * 0.35 || circle.radius > minDimension * 0.62
+  ) {
+    return { status: "ambiguous", canvas: null };
+  }
+
+  // 推定した円周より少し内側を写真の表示範囲にする
+  const radius = circle.radius * 0.97;
   const mask = document.createElement("canvas");
   mask.width = w;
   mask.height = h;
   const maskCtx = mask.getContext("2d");
   const maskData = maskCtx.createImageData(w, h);
 
-  // 円の外側だけ白くする（白=写真を消す）。
-  // 円弧が途切れていても、推定した円を一周させて補完する。
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const dx = x - centerX;
-      const dy = y - centerY;
+      const dx = x - circle.cx;
+      const dy = y - circle.cy;
       if (dx * dx + dy * dy > radius * radius) {
         const k = (y * w + x) * 4;
         maskData.data[k] = 255;
