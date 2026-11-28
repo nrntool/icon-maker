@@ -3,40 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f9fc">
   <title>FrameLab</title>
-  <meta property="og:title"
-        content="FrameLab">
-  <meta property="og:description"
-        content="画像をフレーム付きアイコンにできます。PC・スマートフォン対応。">
-  <meta property="og:type"
-        content="website">
-  <meta property="og:url"
-        content="https://nrntool.github.io/icon-maker/">
+  <meta property="og:title" content="FrameLab">
+  <meta property="og:description" content="画像をフレーム付きアイコンにできます。PC・スマートフォン対応。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nrntool.github.io/icon-maker/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-  <div class="app-card">
-
-    <header>
+  <div class="app-shell">
+    <header class="site-header">
       <h1>FrameLab</h1>
       <p class="description">画像をフレーム付きアイコンにできます</p>
     </header>
 
     <div id="lineGuide" class="line-guide" style="display:none;">
       <div class="line-guide-content">
-        <div class="line-guide-title">
-        🌐 LINEから開いています
-        </div>
+        <div class="line-guide-title">🌐 LINEから開いています</div>
         <div class="line-guide-text">
           <strong>LINE内ブラウザでは画像を保存できません。<br>
           画面の右下(または右上)にある「︙」メニューから標準のブラウザ(Safari/Chromeなど)で開いてください。</strong>
         </div>
       </div>
     </div>
-    
-    <section class="notice">
-      <h2>ご利用にあたって</h2>
+
+    <section class="notice" aria-labelledby="notice-title">
+      <h2 id="notice-title">ご利用にあたって</h2>
       <p>
         ・PC/スマートフォンどちらからでも利用できます。<br>
         ・選択した画像はサーバに保存されません。
@@ -44,28 +40,29 @@
     </section>
 
     <main>
-      <!-- Image Selection -->
-      <label><span class="step-badge">1</span> 画像を選択</label>
-      <input type="file" id="imageInput" accept="image/*">
+      <section class="tool-section">
+        <label for="imageInput"><span class="step-badge">1</span> 画像を選択</label>
+        <input type="file" id="imageInput" accept="image/*">
+      </section>
 
-      <!-- Frame Selection -->
-      <label><span class="step-badge">2</span> フレームを選択</label>
-      <select id="frameSelect">
-        <option value="">選択してください</option>
-      </select>
+      <section class="tool-section frame-section">
+        <label><span class="step-badge">2</span> フレームを選択</label>
+        <div id="frameOptions" class="frame-options" aria-live="polite"></div>
+        <select id="frameSelect" class="visually-hidden" tabindex="-1" aria-hidden="true">
+          <option value="">未選択</option>
+        </select>
+      </section>
 
-      <!-- Canvas -->
-      <canvas id="canvas"></canvas>
+      <div class="preview-wrap">
+        <canvas id="canvas" aria-label="画像プレビュー"></canvas>
+      </div>
 
-      <!-- Save & Reset -->
       <div class="button-row">
-        <button id="saveBtn" class="btn-save">保存</button>
-        <button id="resetBtn" class="btn-reset">リセット</button>
+        <button id="resetBtn" class="btn-reset" type="button">リセット</button>
+        <button id="saveBtn" class="btn-save" type="button">保存</button>
       </div>
     </main>
-
   </div>
-
   <script src="script.js"></script>
 </body>
 </html>
