@@ -278,12 +278,10 @@ function buildOuterTransparentMask(image) {
   }
 
   // 推定した円周より少し内側を写真の表示範囲にする
-  // 右側に残りやすい細いはみ出しを抑えるため、
-  // 推定中心をわずかに左へ寄せ、半径も控えめに縮小する。
-  // 移動量は画像サイズに比例させ、異なる解像度でも同じ比率で扱う。
-  const centerX = circle.cx - minDimension * 0.004;
+  // 中心位置は推定値から動かさず、半径だけを控えめに縮小する。
+  const centerX = circle.cx;
   const centerY = circle.cy;
-  const radius = circle.radius * 0.945;
+  const radius = circle.radius * 0.96;
   const mask = document.createElement("canvas");
   mask.width = w;
   mask.height = h;
