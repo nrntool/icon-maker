@@ -422,3 +422,42 @@ canvas:active { cursor: grabbing; }
   color: #d32f2f !important;
   -webkit-text-fill-color: #d32f2f !important;
 }
+
+
+/* LINE内では編集画面を隠し、最初に標準ブラウザで開く案内だけを表示 */
+body.line-browser {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 12px;
+}
+
+body.line-browser .app-shell {
+  width: min(100%, 520px);
+  padding: 18px;
+}
+
+body.line-browser .app-shell > :not(#lineGuide) {
+  display: none !important;
+}
+
+body.line-browser #lineGuide {
+  display: block !important;
+  width: 100%;
+  margin: 0;
+  padding: 22px 18px;
+}
+
+body.line-browser .line-guide-title {
+  font-size: 1rem;
+}
+
+body.line-browser .line-guide-warning {
+  font-size: 1.08rem;
+}
+
+body.line-browser .line-guide-intro,
+body.line-browser .line-guide-steps li {
+  font-size: .88rem;
+}
