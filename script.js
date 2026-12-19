@@ -701,16 +701,14 @@ function saveHighRes() {
   const ua = navigator.userAgent;
   const isSafari = /^((?!chrome|android).)*safari/i.test(ua);
 
-  const selectedFrame = frames.find(frame => frame.url === selectedFrameUrl);
-  // 保存ボタン操作をブラウザ共通の保存開始イベントとして記録
-  recordSaveEvent(selectedFrame, "download_started");
-
   if (isSafari) {
     saveCanvas.toBlob((blob) => {
       if (!blob) {
         alert("画像を保存できませんでした。");
         return;
       }
+      const selectedFrame = frames.find(frame => frame.url === selectedFrameUrl);
+      recordSaveEvent(selectedFrame, "download_started");
       const blobURL = URL.createObjectURL(blob);
       window.location.href = blobURL;
       alert("Safariでは画像が表示されます。表示された画像を長押しして保存してください。");
