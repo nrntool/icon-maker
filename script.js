@@ -3,7 +3,34 @@
 // ================================
 
 // ▼ Worker API
-const WORKER_LIST_API = "https://framelab.narun091525-b98.workers.dev?mode=list";
+const WORKER_BASE_API = "https://framelab.narun091525-b98.workers.dev";
+const WORKER_LIST_API = WORKER_BASE_API + "?mode=list";
+
+function getAnalyticsIdentity() {
+  const key = "framelab_anonymous_id_v1";
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
+function recordSaveEvent(frame, eventType) {
+  if (!frame || !frame.registration_id) return;
+  const payload = {
+    event_id: crypto.randomUUID(),
+    registration_id: frame.registration_id,
+    anonymous_id: getAnalyticsIdentity(),
+    event_type: eventType,
+  };
+  fetch(WORKER_BASE_API + "/analytics/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    keepalive: true,
+  }).catch(err => console.warn("保存回数の記録に失敗しました", err));
+}
 
 // ▼ DOM elements
 const imageInput = document.getElementById("imageInput");
@@ -682,6 +709,8 @@ function saveHighRes() {
       }
       const blobURL = URL.createObjectURL(blob);
       window.location.href = blobURL;
+      const selectedFrame = frames.find(frame => frame.url === selectedFrameUrl);
+      recordSaveEvent(selectedFrame, "safari_image_opened");
       alert("Safariでは画像が表示されます。表示された画像を長押しして保存してください。");
     }, "image/png");
     return;
@@ -699,6 +728,8 @@ function saveHighRes() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    const selectedFrame = frames.find(frame => frame.url === selectedFrameUrl);
+    recordSaveEvent(selectedFrame, "download_started");
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, "image/png");
 }
